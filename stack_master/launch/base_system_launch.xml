@@ -5,9 +5,9 @@
   <arg name="sim" default="False" description="True/False if you want to run simulation" />
   <arg name="loc_algorithm" default="slam" description="'slam' / 'synpf' to switch localisation algorithm" />
 
-  <!-- Note: This is merely the share path (read-only) as the base_system
-    is not expected to modify maps in any way. -->
-  <let name="map_path" value="$(find-pkg-share stack_master)/maps/$(var map_name)" />
+  <!-- Mapping, global planning, and sector tuning persist generated map data
+    in the workspace data tree. Read from that same canonical location. -->
+  <let name="map_path" value="$(find-pkg-prefix stack_master)/../../src/race_stack/stack_master/maps/$(var map_name)" />
 
   <!-- launch simulator -->
   <group if="$(var sim)">
@@ -54,7 +54,7 @@
   <node pkg="sector_tuner" name="sector_tuner" exec="sector_tuner">
     <param name="map_name" value="$(var map_name)" />
     <param from="$(find-pkg-share stack_master)/maps/$(var map_name)/speed_scaling.yaml" />
-  </node>
+  </node>kermannDrive
 
   <!-- launch ot sector tuner -->
   <node pkg="sector_tuner" name="ot_interpolator" exec="ot_interpolator">

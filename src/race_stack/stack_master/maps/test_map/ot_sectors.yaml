@@ -1,0 +1,22 @@
+ot_interpolator:
+  ros__parameters:
+    n_sectors: 4
+    yeet_factor: 1.25
+    spline_len: 30
+    ot_sector_begin: 0.5
+    Overtaking_sector0:
+      start: 0
+      end: 71
+      ot_flag: false
+    Overtaking_sector1:
+      start: 72
+      end: 121
+      ot_flag: false
+    Overtaking_sector2:
+      start: 122
+      end: 176
+      ot_flag: false
+    Overtaking_sector3:
+      start: 177
+      end: 229
+      ot_flag: false

@@ -4,12 +4,15 @@ import termios
 import tty
 import os
 import shutil
+from pathlib import Path
 
 import yaml
 import cv2
 import numpy as np
 import matplotlib
-matplotlib.use('TkAgg')
+
+GUI_AVAILABLE = os.environ.get('MAPPING_GUI', '').lower() in ('1', 'true', 'yes')
+matplotlib.use('TkAgg' if GUI_AVAILABLE else 'Agg')
 import matplotlib.pyplot as plt
 from matplotlib.widgets import Button
 
@@ -19,8 +22,13 @@ from rclpy.node import Node
 from nav_msgs.msg import OccupancyGrid, Odometry
 from cartographer_ros_msgs.srv import FinishTrajectory, WriteState
 from tf_transformations import euler_from_quaternion
+from ament_index_python.packages import get_package_share_directory
 
-from .global_planner_utils import get_data_path
+
+def get_data_path(subpath=''):
+    """Return a source-tree path used for generated maps."""
+    return (Path(get_package_share_directory('stack_master')).parents[3] /
+            'src/race_stack/stack_master' / subpath)
 
 
 
@@ -46,8 +54,14 @@ class MappingNode(Node):
         
         self.fig = None
         
-        self._tty = open('/dev/tty', 'r')
-        self._old_settings = termios.tcgetattr(self._tty)
+        try:
+            self._tty = open('/dev/tty', 'r')
+            self._old_settings = termios.tcgetattr(self._tty)
+        except OSError:
+            self._tty = None
+            self._old_settings = None
+            self.get_logger().warn(
+                "No controlling terminal available; keyboard map saving is disabled.")
         
         self.finish_trajectory_client = self.create_client(FinishTrajectory, '/finish_trajectory')
         self.write_state_client = self.create_client(WriteState, '/write_state')
@@ -58,7 +72,9 @@ class MappingNode(Node):
 
     def get_key(self):
         """Wait for a key press on the terminal and return it."""
-        
+        if self._tty is None:
+            return None
+
         try:
             tty.setraw(self._tty.fileno())
             rlist, _, _ = select.select([self._tty], [], [], 0.1)
@@ -152,7 +168,10 @@ class MappingNode(Node):
         self.get_logger().info(f"Saving Map '{self.map_name}'...")
 
         _check_default_map(self.map_name, self.map_dir, get_data_path('maps/backup'), self.get_logger().warn)
-        os.makedirs(self.map_dir)
+        # A previous mapping attempt (or an intentionally reused map name) may
+        # already have created this directory.  The files below are replaced
+        # individually, so an existing directory is not an error.
+        os.makedirs(self.map_dir, exist_ok=True)
  
         self.get_logger().info(f'Successfully created the folder {self.map_dir}')
         self.filter_map_occupancy_grid()
@@ -185,12 +204,19 @@ class MappingNode(Node):
             once=True,
         )
         try:
-            if self.fig is None:
-                self.fig, (self.ax1, self.axfinish) = plt.subplots(2, 1, gridspec_kw={'height_ratios': [5, 1]})
-            self.fig.suptitle('Filtered map')
-            self.btn_compute = Button(self.axfinish, 'Map ready? Click to save!')
-            self.btn_compute.on_clicked(self.save_map)
-            self.plot()
+            if GUI_AVAILABLE:
+                if self.fig is None:
+                    self.fig, (self.ax1, self.axfinish) = plt.subplots(
+                        2, 1, gridspec_kw={'height_ratios': [5, 1]})
+                self.fig.suptitle('Filtered map')
+                self.btn_compute = Button(self.axfinish, 'Map ready? Click to save!')
+                self.btn_compute.on_clicked(self.save_map)
+                self.plot()
+            else:
+                self.get_logger().warn(
+                    "No DISPLAY available; plot disabled. Press 'y' to save the map.",
+                    once=True,
+                )
         except Exception as e:
             self.get_logger().log(
                 "Could not create a plot, press 'y' to save the map without a plot. Error: " + str(e),
@@ -211,8 +237,8 @@ class MappingNode(Node):
 
     def destroy_node(self):
         """Clean up the terminal settings before shutting down."""
-        
-        self._tty.close()
+        if self._tty is not None:
+            self._tty.close()
         super().destroy_node()
 
 def _check_default_map(map_name: str, map_dir: str, backup_dir: str, logwarn) -> None:

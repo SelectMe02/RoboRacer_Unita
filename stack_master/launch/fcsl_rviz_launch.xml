@@ -1,0 +1,6 @@
+<?xml version="1.0"?>
+<launch>
+  <node pkg="rviz2" exec="rviz2" name="fcsl_rviz"
+        args="-d $(find-pkg-share stack_master)/viz/fcsl_autonomy.rviz"
+        output="screen" />
+</launch>

@@ -7,7 +7,7 @@ import yaml
 import cv2
 import numpy as np
 import matplotlib
-matplotlib.use('TkAgg')
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from skimage.morphology import skeletonize
 
@@ -157,6 +157,35 @@ class GlobalPlannerNode(Node):
             centerline_smooth = np.flip(centerline_smooth, axis=0)
             centerline_meter_int = np.flip(centerline_meter_int, axis=0)
             self.get_logger().info('Centerline flipped')
+
+        # Anchor both centerline representations at the saved initial pose.
+        # Previously initial_pose only selected the driving direction, leaving
+        # waypoint id 0 at the arbitrary start returned by contour extraction.
+        smooth_meter = np.empty_like(centerline_smooth, dtype=float)
+        smooth_meter[:, 0] = (
+            centerline_smooth[:, 0] * self.map_resolution + self.map_origin.x
+        )
+        smooth_meter[:, 1] = (
+            centerline_smooth[:, 1] * self.map_resolution + self.map_origin.y
+        )
+        smooth_start_idx = np.argmin(np.linalg.norm(
+            smooth_meter - np.asarray(self.initial_position[:2]), axis=1
+        ))
+        interpolated_start_idx = np.argmin(np.linalg.norm(
+            centerline_meter_int - np.asarray(self.initial_position[:2]), axis=1
+        ))
+        centerline_smooth = np.roll(
+            centerline_smooth, -smooth_start_idx, axis=0
+        )
+        centerline_meter_int = np.roll(
+            centerline_meter_int, -interpolated_start_idx, axis=0
+        )
+        self.get_logger().info(
+            'Centerline start anchored at initial pose '
+            f'({self.initial_position[0]:.3f}, '
+            f'{self.initial_position[1]:.3f}, '
+            f'{self.initial_position[2]:.3f})'
+        )
 
         # extract track bounds
         try:

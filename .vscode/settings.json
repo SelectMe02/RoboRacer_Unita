@@ -24,4 +24,7 @@
         120
     ],
     "editor.renderWhitespace": "trailing",
+    "urdf-visualizer.packages": {
+        "fake_robot": "src/fake_robot"
+    },
 }

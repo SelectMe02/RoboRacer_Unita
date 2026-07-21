@@ -1,0 +1,3 @@
+vesc_to_odom_node:
+  ros__parameters:
+    wheelbase: 0.324
